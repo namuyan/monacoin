@@ -26,10 +26,14 @@ Monacoin はブロック間隔が 90 秒と短く、ブロック数が Bitcoin �
 - ヘッダーストアは 80 バイト固定長のレコードを並べたファイルを mmap で読みます。
   冷たいページは OS がファイルへ書き戻して捨てられるので、swap が無くても回収できます。
   ファイルは 80MiB 単位で確保します（mainnet で約 400MiB）。
-- ヘッダーストアは起動のたびに `blocks/index` から作り直すキャッシュです。
+- さらに `CBlockIndex` 本体と、ブロックのハッシュから引く表（`BlockMap`）のノードも、
+  同じ仕組みで `hdrstore/blockindex.dat`・`hdrstore/blockmap.dat` に置きます
+  （`CBlockIndex` のクラス専用の `operator new` と、`BlockMap` のアロケータで実現）。
+- `hdrstore/` の 3 つのファイルは mainnet で合わせて約 1.2GB になります（SSD に置くことを想定）。
+- これらのファイルは起動のたびに `blocks/index` から作り直すキャッシュです。
   `blocks/`・`chainstate/` のフォーマットは変えていないので、本家の monacoind と
   同じ datadir を交互に使えます（reindex 不要。`test/lowmem/hdrstore_compat.py` で確認）。
-- 起動オプション `-hdrstore=0` で、ヘッダーストアをファイルではなく匿名メモリに置きます
+- 起動オプション `-hdrstore=0` で、これらをファイルではなく匿名メモリに置きます
   （メモリは減りませんが、問題が起きたときの退避路です）。
 
 メモリ使用量を確かめるときは、`ps` の RSS ではなく `/proc/<pid>/status` の `RssAnon` を見てください。

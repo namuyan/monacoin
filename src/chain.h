@@ -10,6 +10,7 @@
 #include <consensus/params.h>
 #include <flatfile.h>
 #include <hdrstore.h>
+#include <mmappool.h>
 #include <primitives/block.h>
 #include <tinyformat.h>
 #include <uint256.h>
@@ -190,6 +191,25 @@ public:
     explicit CBlockIndex(const CBlockHeader& block)
     {
         SetHeader(block);
+    }
+
+    //! 省メモリ版: new CBlockIndex は GetBlockIndexPool()（mmap したファイル）から確保する。
+    //! 大きさが違うもの（派生クラス）は通常の確保へ回す。
+    static void* operator new(size_t size)
+    {
+        if (size == sizeof(CBlockIndex)) {
+            if (void* p = GetBlockIndexPool().Allocate(size)) return p;
+        }
+        return ::operator new(size);
+    }
+    static void operator delete(void* p, size_t size)
+    {
+        if (!p) return;
+        if (size == sizeof(CBlockIndex) && GetBlockIndexPool().RequestedSize() == sizeof(CBlockIndex)) {
+            GetBlockIndexPool().Free(p);
+            return;
+        }
+        ::operator delete(p);
     }
 
 private:

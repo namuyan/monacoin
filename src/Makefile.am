@@ -132,6 +132,7 @@ BITCOIN_CORE_H = \
   flatfile.h \
   headerssync.h \
   hdrstore.h \
+  mmappool.h \
   fs.h \
   httprpc.h \
   httpserver.h \
@@ -491,6 +492,7 @@ libbitcoin_common_a_SOURCES = \
   core_read.cpp \
   core_write.cpp \
   hdrstore.cpp \
+  mmappool.cpp \
   key.cpp \
   key_io.cpp \
   merkleblock.cpp \

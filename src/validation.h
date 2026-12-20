@@ -11,6 +11,7 @@
 #endif
 
 #include <amount.h>
+#include <mmappool.h>
 #include <coins.h>
 #include <crypto/common.h> // for ReadLE64
 #include <fs.h>
@@ -139,7 +140,9 @@ struct BlockHasher
 extern RecursiveMutex cs_main;
 extern CBlockPolicyEstimator feeEstimator;
 extern CTxMemPool mempool;
-typedef std::unordered_map<uint256, CBlockIndex*, BlockHasher> BlockMap;
+//! 省メモリ版: ノードは GetBlockMapNodePool()（mmap したファイル）から確保する
+typedef std::unordered_map<uint256, CBlockIndex*, BlockHasher, std::equal_to<uint256>,
+                           BlockMapAllocator<std::pair<const uint256, CBlockIndex*>>> BlockMap;
 extern Mutex g_best_block_mutex;
 extern std::condition_variable g_best_block_cv;
 extern uint256 g_best_block;

@@ -19,6 +19,7 @@
 #include <consensus/validation.h>
 #include <fs.h>
 #include <hdrstore.h>
+#include <mmappool.h>
 #include <httprpc.h>
 #include <httpserver.h>
 #include <index/blockfilterindex.h>
@@ -395,7 +396,7 @@ void SetupServerArgs()
     gArgs.AddArg("-blocknotify=<cmd>", "Execute command when the best block changes (%s in cmd is replaced by block hash)", ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
 #endif
     gArgs.AddArg("-blockreconstructionextratxn=<n>", strprintf("Extra transactions to keep in memory for compact block reconstructions (default: %u)", DEFAULT_BLOCK_RECONSTRUCTION_EXTRA_TXN), ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
-    gArgs.AddArg("-hdrstore", strprintf("Keep block header fields of the block index in a memory-mapped file (<datadir>/hdrstore/headers.dat) instead of anonymous memory, so the OS can page them out. The file is rebuilt at every startup. (default: %u)", DEFAULT_HDRSTORE), ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
+    gArgs.AddArg("-hdrstore", strprintf("Keep the block index (header fields, CBlockIndex objects and the block map nodes) in memory-mapped files under <datadir>/hdrstore/ instead of anonymous memory, so the OS can page them out. The files are rebuilt at every startup. (default: %u)", DEFAULT_HDRSTORE), ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
     gArgs.AddArg("-blocksonly", strprintf("Whether to reject transactions from network peers. Automatic broadcast and rebroadcast of any transactions from inbound peers is disabled, unless '-whitelistforcerelay' is '1', in which case whitelisted peers' transactions will be relayed. RPC transactions are not affected. (default: %u)", DEFAULT_BLOCKSONLY), ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
     gArgs.AddArg("-conf=<file>", strprintf("Specify configuration file. Relative paths will be prefixed by datadir location. (default: %s)", BITCOIN_CONF_FILENAME), ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
     gArgs.AddArg("-datadir=<dir>", "Specify data directory", ArgsManager::ALLOW_ANY, OptionsCategory::OPTIONS);
@@ -1548,6 +1549,12 @@ bool AppInitMain(NodeContext& node)
             return InitError(strprintf(_("Unable to open header store: %s").translated, hdrstore_error));
         }
         LogPrintf("Header store: %s\n", GetHeaderStore().GetPath());
+        // フェーズ2: CBlockIndex 本体と BlockMap のノードもファイルへ
+        if (!GetBlockIndexPool().OpenFile((hdrstore_dir / "blockindex.dat").string(), hdrstore_error) ||
+            !GetBlockMapNodePool().OpenFile((hdrstore_dir / "blockmap.dat").string(), hdrstore_error)) {
+            return InitError(strprintf(_("Unable to open block index pool: %s").translated, hdrstore_error));
+        }
+        LogPrintf("Block index pools: %s, %s\n", (hdrstore_dir / "blockindex.dat").string(), (hdrstore_dir / "blockmap.dat").string());
     } else {
         LogPrintf("Header store: in memory (-hdrstore=0)\n");
     }
