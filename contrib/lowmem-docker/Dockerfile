@@ -19,6 +19,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 ARG HOST=x86_64-pc-linux-gnu
 ARG JOBS=2
+# 追加の configure オプション（例: テストもビルドするなら --enable-tests）
+ARG CONFIGURE_FLAGS=
 
 # 1) 依存ライブラリ（boost・libevent・zeromq・bdb 4.8 など）を先にビルドする。
 #    depends/ だけを先にコピーするので、ソースを直しても Docker のキャッシュが効き、
@@ -35,6 +37,7 @@ RUN ./autogen.sh \
         --without-gui \
         --disable-bench \
         --disable-man \
+        ${CONFIGURE_FLAGS} \
     && make -j${JOBS} \
     && make install-strip
 
