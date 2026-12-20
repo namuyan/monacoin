@@ -9,6 +9,7 @@
 #include <arith_uint256.h>
 #include <consensus/params.h>
 #include <flatfile.h>
+#include <hdrstore.h>
 #include <primitives/block.h>
 #include <tinyformat.h>
 #include <uint256.h>
@@ -173,12 +174,8 @@ public:
     //! Verification status of this block. See enum BlockStatus
     uint32_t nStatus{0};
 
-    //! block header
-    int32_t nVersion{0};
-    uint256 hashMerkleRoot{};
-    uint32_t nTime{0};
-    uint32_t nBits{0};
-    uint32_t nNonce{0};
+    //! block header (省メモリ版: フィールドは HeaderStore に置き、このスロット番号で引く)
+    uint32_t nHeaderSlot{HeaderStore::NO_SLOT};
 
     //! (memory only) Sequential id assigned to distinguish order in which blocks are received.
     int32_t nSequenceId{0};
@@ -191,13 +188,51 @@ public:
     }
 
     explicit CBlockIndex(const CBlockHeader& block)
-        : nVersion{block.nVersion},
-          hashMerkleRoot{block.hashMerkleRoot},
-          nTime{block.nTime},
-          nBits{block.nBits},
-          nNonce{block.nNonce}
     {
+        SetHeader(block);
     }
+
+private:
+    const HeaderRecord& HeaderRec() const
+    {
+        static const HeaderRecord empty{};
+        return nHeaderSlot == HeaderStore::NO_SLOT ? empty : GetHeaderStore().Get(nHeaderSlot);
+    }
+
+    //! 既存のレコードは書き換えず、変更したコピーを新しいスロットに置く
+    //! （コピーされた CBlockIndex とスロットを共有していても安全なように）。
+    template <typename F>
+    void ModifyHeader(F f)
+    {
+        HeaderRecord rec = HeaderRec();
+        f(rec);
+        nHeaderSlot = GetHeaderStore().Append(rec);
+    }
+
+public:
+    //! block header accessors
+    int32_t nVersion() const { return HeaderRec().nVersion; }
+    const uint256& hashMerkleRoot() const { return HeaderRec().hashMerkleRoot; }
+    uint32_t nTime() const { return HeaderRec().nTime; }
+    uint32_t nBits() const { return HeaderRec().nBits; }
+    uint32_t nNonce() const { return HeaderRec().nNonce; }
+
+    void SetHeader(const CBlockHeader& block)
+    {
+        HeaderRecord rec;
+        rec.nVersion = block.nVersion;
+        rec.hashPrevBlock = block.hashPrevBlock;
+        rec.hashMerkleRoot = block.hashMerkleRoot;
+        rec.nTime = block.nTime;
+        rec.nBits = block.nBits;
+        rec.nNonce = block.nNonce;
+        nHeaderSlot = GetHeaderStore().Append(rec);
+    }
+    void SetVersion(int32_t v) { ModifyHeader([&](HeaderRecord& r) { r.nVersion = v; }); }
+    void SetMerkleRoot(const uint256& v) { ModifyHeader([&](HeaderRecord& r) { r.hashMerkleRoot = v; }); }
+    void SetTime(uint32_t v) { ModifyHeader([&](HeaderRecord& r) { r.nTime = v; }); }
+    void SetBits(uint32_t v) { ModifyHeader([&](HeaderRecord& r) { r.nBits = v; }); }
+    void SetNonce(uint32_t v) { ModifyHeader([&](HeaderRecord& r) { r.nNonce = v; }); }
 
     FlatFilePos GetBlockPos() const {
         FlatFilePos ret;
@@ -219,14 +254,15 @@ public:
 
     CBlockHeader GetBlockHeader() const
     {
+        const HeaderRecord& rec = HeaderRec();
         CBlockHeader block;
-        block.nVersion       = nVersion;
+        block.nVersion       = rec.nVersion;
         if (pprev)
             block.hashPrevBlock = pprev->GetBlockHash();
-        block.hashMerkleRoot = hashMerkleRoot;
-        block.nTime          = nTime;
-        block.nBits          = nBits;
-        block.nNonce         = nNonce;
+        block.hashMerkleRoot = rec.hashMerkleRoot;
+        block.nTime          = rec.nTime;
+        block.nBits          = rec.nBits;
+        block.nNonce         = rec.nNonce;
         return block;
     }
 
@@ -251,7 +287,7 @@ public:
 
     int64_t GetBlockTime() const
     {
-        return (int64_t)nTime;
+        return (int64_t)nTime();
     }
 
     int64_t GetBlockTimeMax() const
@@ -279,7 +315,7 @@ public:
     {
         return strprintf("CBlockIndex(pprev=%p, nHeight=%d, merkle=%s, hashBlock=%s)",
             pprev, nHeight,
-            hashMerkleRoot.ToString(),
+            hashMerkleRoot().ToString(),
             GetBlockHash().ToString());
     }
 
@@ -327,12 +363,25 @@ class CDiskBlockIndex : public CBlockIndex
 public:
     uint256 hashPrev;
 
+    //! 省メモリ版: ディスク上の表現はヘッダーのフィールドを自分で持つ（CBlockIndex の
+    //! 同名アクセサを隠す）。シリアライズ結果は本家と同一。
+    int32_t nVersion{0};
+    uint256 hashMerkleRoot{};
+    uint32_t nTime{0};
+    uint32_t nBits{0};
+    uint32_t nNonce{0};
+
     CDiskBlockIndex() {
         hashPrev = uint256();
     }
 
     explicit CDiskBlockIndex(const CBlockIndex* pindex) : CBlockIndex(*pindex) {
         hashPrev = (pprev ? pprev->GetBlockHash() : uint256());
+        nVersion = pindex->nVersion();
+        hashMerkleRoot = pindex->hashMerkleRoot();
+        nTime = pindex->nTime();
+        nBits = pindex->nBits();
+        nNonce = pindex->nNonce();
     }
 
     SERIALIZE_METHODS(CDiskBlockIndex, obj)

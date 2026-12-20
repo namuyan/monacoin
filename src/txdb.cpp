@@ -267,11 +267,17 @@ bool CBlockTreeDB::LoadBlockIndexGuts(const Consensus::Params& consensusParams, 
                 pindexNew->nFile          = diskindex.nFile;
                 pindexNew->nDataPos       = diskindex.nDataPos;
                 pindexNew->nUndoPos       = diskindex.nUndoPos;
-                pindexNew->nVersion       = diskindex.nVersion;
-                pindexNew->hashMerkleRoot = diskindex.hashMerkleRoot;
-                pindexNew->nTime          = diskindex.nTime;
-                pindexNew->nBits          = diskindex.nBits;
-                pindexNew->nNonce         = diskindex.nNonce;
+                {
+                    // 省メモリ版: ヘッダーは HeaderStore へ（起動のたびに作り直す）
+                    CBlockHeader header;
+                    header.nVersion       = diskindex.nVersion;
+                    header.hashPrevBlock  = diskindex.hashPrev;
+                    header.hashMerkleRoot = diskindex.hashMerkleRoot;
+                    header.nTime          = diskindex.nTime;
+                    header.nBits          = diskindex.nBits;
+                    header.nNonce         = diskindex.nNonce;
+                    pindexNew->SetHeader(header);
+                }
                 pindexNew->nStatus        = diskindex.nStatus;
                 pindexNew->nTx            = diskindex.nTx;
 

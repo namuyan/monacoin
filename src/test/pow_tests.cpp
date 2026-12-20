@@ -24,9 +24,9 @@ BOOST_AUTO_TEST_CASE(get_next_work)
     const auto chainParams = CreateChainParams(CBaseChainParams::MAIN);
     CBlockIndex pindexLast;
     pindexLast.nHeight = 2111;
-    pindexLast.nTime = 1388600000;
-    pindexLast.nBits = 0x1d00ffff;
-    int64_t nLastRetargetTime = pindexLast.nTime - 85536; // 90% of the target timespan
+    pindexLast.SetTime(1388600000);
+    pindexLast.SetBits(0x1d00ffff);
+    int64_t nLastRetargetTime = pindexLast.nTime() - 85536; // 90% of the target timespan
     BOOST_CHECK_EQUAL(CalculateNextWorkRequired(&pindexLast, nLastRetargetTime, chainParams->GetConsensus()), 0x1d00e665U);
 }
 
@@ -36,9 +36,9 @@ BOOST_AUTO_TEST_CASE(get_next_work_pow_limit)
     const auto chainParams = CreateChainParams(CBaseChainParams::MAIN);
     CBlockIndex pindexLast;
     pindexLast.nHeight = 1055;
-    pindexLast.nTime = 1388600000;
-    pindexLast.nBits = 0x1e0ffff0; // as in the genesis block
-    int64_t nLastRetargetTime = pindexLast.nTime - 2 * 95040; // twice the target timespan
+    pindexLast.SetTime(1388600000);
+    pindexLast.SetBits(0x1e0ffff0); // as in the genesis block
+    int64_t nLastRetargetTime = pindexLast.nTime() - 2 * 95040; // twice the target timespan
     BOOST_CHECK_EQUAL(CalculateNextWorkRequired(&pindexLast, nLastRetargetTime, chainParams->GetConsensus()), 0x1e0fffffU);
 }
 
@@ -48,9 +48,9 @@ BOOST_AUTO_TEST_CASE(get_next_work_lower_limit_actual)
     const auto chainParams = CreateChainParams(CBaseChainParams::MAIN);
     CBlockIndex pindexLast;
     pindexLast.nHeight = 68639;
-    pindexLast.nTime = 1394700000;
-    pindexLast.nBits = 0x1c05a3f4;
-    int64_t nLastRetargetTime = pindexLast.nTime - 95040 / 8; // limited to a quarter of the target timespan
+    pindexLast.SetTime(1394700000);
+    pindexLast.SetBits(0x1c05a3f4);
+    int64_t nLastRetargetTime = pindexLast.nTime() - 95040 / 8; // limited to a quarter of the target timespan
     BOOST_CHECK_EQUAL(CalculateNextWorkRequired(&pindexLast, nLastRetargetTime, chainParams->GetConsensus()), 0x1c0168fdU);
 }
 
@@ -60,9 +60,9 @@ BOOST_AUTO_TEST_CASE(get_next_work_upper_limit_actual)
     const auto chainParams = CreateChainParams(CBaseChainParams::MAIN);
     CBlockIndex pindexLast;
     pindexLast.nHeight = 46463;
-    pindexLast.nTime = 1392700000;
-    pindexLast.nBits = 0x1c387f6f;
-    int64_t nLastRetargetTime = pindexLast.nTime - 6 * 95040; // limited to 4 times the target timespan
+    pindexLast.SetTime(1392700000);
+    pindexLast.SetBits(0x1c387f6f);
+    int64_t nLastRetargetTime = pindexLast.nTime() - 6 * 95040; // limited to 4 times the target timespan
     BOOST_CHECK_EQUAL(CalculateNextWorkRequired(&pindexLast, nLastRetargetTime, chainParams->GetConsensus()), 0x1d00e1fdU);
 }
 
@@ -74,20 +74,20 @@ BOOST_AUTO_TEST_CASE(get_next_work_digishield)
     CBlockIndex pindexLast;
     pindexLast.nHeight = 199999;
     BOOST_REQUIRE(pindexLast.nHeight + 1 >= chainParams->SwitchDIGIblock());
-    pindexLast.nTime = 1405000000;
-    pindexLast.nBits = 0x1b0404cb;
+    pindexLast.SetTime(1405000000);
+    pindexLast.SetBits(0x1b0404cb);
 
     // No constraints applying: 90 + (30 - 90) / 8 = 83 seconds
-    BOOST_CHECK_EQUAL(CalculateNextWorkRequired(&pindexLast, pindexLast.nTime - 30, consensus), 0x1b03b4c6U);
+    BOOST_CHECK_EQUAL(CalculateNextWorkRequired(&pindexLast, pindexLast.nTime() - 30, consensus), 0x1b03b4c6U);
     // On time: no change
-    BOOST_CHECK_EQUAL(CalculateNextWorkRequired(&pindexLast, pindexLast.nTime - 90, consensus), 0x1b0404cbU);
+    BOOST_CHECK_EQUAL(CalculateNextWorkRequired(&pindexLast, pindexLast.nTime() - 90, consensus), 0x1b0404cbU);
     // Lower bound for actual time taken: 90 - 90 / 4 = 68 seconds
-    BOOST_CHECK_EQUAL(CalculateNextWorkRequired(&pindexLast, pindexLast.nTime + 1000, consensus), 0x1b03094fU);
+    BOOST_CHECK_EQUAL(CalculateNextWorkRequired(&pindexLast, pindexLast.nTime() + 1000, consensus), 0x1b03094fU);
     // Upper bound for actual time taken: 90 + 90 / 2 = 135 seconds
-    BOOST_CHECK_EQUAL(CalculateNextWorkRequired(&pindexLast, pindexLast.nTime - 1000, consensus), 0x1b060730U);
+    BOOST_CHECK_EQUAL(CalculateNextWorkRequired(&pindexLast, pindexLast.nTime() - 1000, consensus), 0x1b060730U);
     // Upper bound for next work
-    pindexLast.nBits = 0x1e0ffff0;
-    BOOST_CHECK_EQUAL(CalculateNextWorkRequired(&pindexLast, pindexLast.nTime - 1000, consensus), 0x1e0fffffU);
+    pindexLast.SetBits(0x1e0ffff0);
+    BOOST_CHECK_EQUAL(CalculateNextWorkRequired(&pindexLast, pindexLast.nTime() - 1000, consensus), 0x1e0fffffU);
 }
 
 BOOST_AUTO_TEST_CASE(CheckProofOfWork_test_negative_target)
@@ -151,8 +151,8 @@ BOOST_AUTO_TEST_CASE(GetBlockProofEquivalentTime_test)
     for (int i = 0; i < 10000; i++) {
         blocks[i].pprev = i ? &blocks[i - 1] : nullptr;
         blocks[i].nHeight = i;
-        blocks[i].nTime = 1269211443 + i * chainParams->GetConsensus().nPowTargetSpacing;
-        blocks[i].nBits = 0x207fffff; /* target 0x7fffff000... */
+        blocks[i].SetTime(1269211443 + i * chainParams->GetConsensus().nPowTargetSpacing);
+        blocks[i].SetBits(0x207fffff); /* target 0x7fffff000... */
         blocks[i].nChainWork = i ? blocks[i - 1].nChainWork + GetBlockProof(blocks[i - 1]) : arith_uint256(0);
     }
 

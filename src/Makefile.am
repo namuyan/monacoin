@@ -131,6 +131,7 @@ BITCOIN_CORE_H = \
   cuckoocache.h \
   flatfile.h \
   headerssync.h \
+  hdrstore.h \
   fs.h \
   httprpc.h \
   httpserver.h \
@@ -489,6 +490,7 @@ libbitcoin_common_a_SOURCES = \
   compressor.cpp \
   core_read.cpp \
   core_write.cpp \
+  hdrstore.cpp \
   key.cpp \
   key_io.cpp \
   merkleblock.cpp \

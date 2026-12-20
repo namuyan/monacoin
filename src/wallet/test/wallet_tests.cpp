@@ -302,7 +302,7 @@ static int64_t AddTx(CWallet& wallet, uint32_t lockTime, int64_t mockTime, int64
         assert(inserted.second);
         const uint256& hash = inserted.first->first;
         block = inserted.first->second;
-        block->nTime = blockTime;
+        block->SetTime(blockTime);
         block->phashBlock = &hash;
     }
 

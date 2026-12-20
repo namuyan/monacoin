@@ -44,11 +44,11 @@ unsigned int static KimotoGravityWell(const CBlockIndex* pindexLast, const CBloc
         PastBlocksMass++;
 
         if (i == 1) {
-            PastDifficultyAverage.SetCompact(BlockReading->nBits);
-        } else if (arith_uint256().SetCompact(BlockReading->nBits) > PastDifficultyAveragePrev) {
-            PastDifficultyAverage = PastDifficultyAveragePrev + ((arith_uint256().SetCompact(BlockReading->nBits) - PastDifficultyAveragePrev) / i);
+            PastDifficultyAverage.SetCompact(BlockReading->nBits());
+        } else if (arith_uint256().SetCompact(BlockReading->nBits()) > PastDifficultyAveragePrev) {
+            PastDifficultyAverage = PastDifficultyAveragePrev + ((arith_uint256().SetCompact(BlockReading->nBits()) - PastDifficultyAveragePrev) / i);
         } else {
-            PastDifficultyAverage = PastDifficultyAveragePrev - ((PastDifficultyAveragePrev - arith_uint256().SetCompact(BlockReading->nBits)) / i);
+            PastDifficultyAverage = PastDifficultyAveragePrev - ((PastDifficultyAveragePrev - arith_uint256().SetCompact(BlockReading->nBits())) / i);
         }
         PastDifficultyAveragePrev = PastDifficultyAverage;
 
@@ -102,8 +102,8 @@ unsigned int static DarkGravityWave(const CBlockIndex* pindexLast, const CBlockH
         CountBlocks++;
 
         if(CountBlocks <= PastBlocksMin) {
-            if (CountBlocks == 1) { PastDifficultyAverage.SetCompact(BlockReading->nBits); }
-            else { PastDifficultyAverage = ((PastDifficultyAveragePrev * CountBlocks)+(arith_uint256().SetCompact(BlockReading->nBits))) / (CountBlocks+1); }
+            if (CountBlocks == 1) { PastDifficultyAverage.SetCompact(BlockReading->nBits()); }
+            else { PastDifficultyAverage = ((PastDifficultyAveragePrev * CountBlocks)+(arith_uint256().SetCompact(BlockReading->nBits()))) / (CountBlocks+1); }
             PastDifficultyAveragePrev = PastDifficultyAverage;
         }
 
@@ -148,7 +148,7 @@ unsigned int static GetNextWorkRequired_V2(const CBlockIndex* pindexLast, const 
 
     if (params.fPowNoRetargeting)
     {
-        return pindexLast->nBits;
+        return pindexLast->nBits();
     }
 
     return KimotoGravityWell(pindexLast, pblock, BlocksTargetSpacing, PastBlocksMin, PastBlocksMax, params);
@@ -164,7 +164,7 @@ unsigned int GetNextWorkRequired(const CBlockIndex* pindexLast, const CBlockHead
         return nProofOfWorkLimit;
 
     if (params.fPowNoRetargeting)
-        return pindexLast->nBits;
+        return pindexLast->nBits();
 
     if(pindexLast->nHeight+1 >= Params().SwitchLyra2REv2_DGWblock())
     {
@@ -197,12 +197,12 @@ unsigned int GetNextWorkRequired(const CBlockIndex* pindexLast, const CBlockHead
             {
                 // Return the last non-special-min-difficulty-rules-block
                 const CBlockIndex* pindex = pindexLast;
-                while (pindex->pprev && pindex->nHeight % adjustmentInterval != 0 && pindex->nBits == nProofOfWorkLimit)
+                while (pindex->pprev && pindex->nHeight % adjustmentInterval != 0 && pindex->nBits() == nProofOfWorkLimit)
                     pindex = pindex->pprev;
-                return pindex->nBits;
+                return pindex->nBits();
             }
         }
-        return pindexLast->nBits;
+        return pindexLast->nBits();
     }
 
     // Go back by what we want to be 14 days worth of blocks
@@ -226,7 +226,7 @@ unsigned int CalculateNextWorkRequired(const CBlockIndex* pindexLast, int64_t nF
 {
     if (params.fPowNoRetargeting)
     {
-        return pindexLast->nBits;
+        return pindexLast->nBits();
     }
 
     bool fNewDifficultyProtocol = ((pindexLast->nHeight+1) >= Params().SwitchDIGIblock());
@@ -254,7 +254,7 @@ unsigned int CalculateNextWorkRequired(const CBlockIndex* pindexLast, int64_t nF
 
     // Retarget
     arith_uint256 bnNew;
-    bnNew.SetCompact(pindexLast->nBits);
+    bnNew.SetCompact(pindexLast->nBits());
     // Monacoin: intermediate uint256 can overflow by 1 bit
     const arith_uint256 bnPowLimit = UintToArith256(params.powLimit);
     bool fShift = bnNew.bits() > bnPowLimit.bits() - 1;
