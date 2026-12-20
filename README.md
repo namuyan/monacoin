@@ -1,74 +1,79 @@
-Monacoin Core integration/staging tree
-=====================================
+省メモリ版 Monacoin Core（個人用フォーク）
+=========================================
 
-https://monacoin.org
+このリポジトリは [Monacoin Core](https://github.com/monacoinproject/monacoin) の個人用フォークです。
 
-What is Monacoin?
+自宅サーバーで動かしている monacoind のメモリ消費量が気になったので、フォークして改造しています。
+Monacoin はブロック間隔が 90 秒と短く、ブロック数が Bitcoin の約 6.7 倍あります。
+そのため、全ブロックのインデックス（ブロックヘッダー）をメモリに持つ設計の影響が大きく、
+これをディスクへ追い出すことでメモリ使用量を減らすのが目的です。
+
+注意
+----
+
+- **本家（monacoinproject/monacoin）へ取り込んでもらう意図はありません。**
+  ブロックインデックスはコードの根幹にあたる部分で、Bitcoin Core でもメモリから外すかどうかは
+  まだ議論が続いている（例: bitcoin/bitcoin#24760、#35612）部位です。
+- **利用は自己責任でお願いします。** サポートはありません。配布用のリリースバイナリも作りません。
+- 作業ブランチは `mem-header-offload`（上流の `master-0.20.6` から分岐）です。
+
+変更内容（予定）
 ----------------
 
-Monacoin is an experimental digital currency that enables instant payments to
-anyone, anywhere in the world. Monacoin uses peer-to-peer technology to operate
-with no central authority: managing transactions and issuing money are carried
-out collectively by the network. Monacoin Core is the name of open source
-software which enables the use of this currency.
+- `CBlockIndex` からブロックヘッダーのフィールドを外し、datadir 直下の
+  ヘッダーストア（`hdrstore/headers.dat`、mmap で読む平ファイル）から読むようにします。
+- ヘッダーストアは `blocks/index` から作り直せるキャッシュです。
+  `blocks/`・`chainstate/` のフォーマットは変えないので、本家の monacoind と
+  同じ datadir を交互に使えること（reindex 不要）を目標にしています。
+- 起動オプション `-hdrstore=0` で従来どおりの動作に戻せるようにします。
 
-For more information, as well as an immediately useable, binary version of
-the Monacoin Core software, see [https://monacoin.org](https://monacoin.org).
+進み具合によって内容は変わります。
 
-License
--------
+ビルド（Docker）
+---------------
 
-Monacoin Core is released under the terms of the MIT license. See [COPYING](COPYING) for more
-information or see https://opensource.org/licenses/MIT.
+ホストに開発用のライブラリを入れずに済むよう、Docker の中でビルドしてバイナリだけを取り出します。
+`depends/` で依存ライブラリ（boost・libevent・zeromq・Berkeley DB 4.8）を静的リンクするので、
+出来上がった `monacoind` は glibc 2.31 以降の x86_64 Linux ならホストでそのまま動きます。
+ウォレットのフォーマットも本家のリリース版と同じです。
 
-Development Process
--------------------
+必要なもの: Docker（BuildKit が使えるもの。最近の Docker なら既定で有効）
 
-The `master` branch is regularly built and tested, but is not guaranteed to be
-completely stable. [Tags](https://github.com/monacoinproject/monacoin/tags) are created
-regularly to indicate new official, stable release versions of Monacoin Core.
+```sh
+git clone -b mem-header-offload https://github.com/namuyan/monacoin.git
+cd monacoin
+DOCKER_BUILDKIT=1 docker build \
+    -f contrib/lowmem-docker/Dockerfile \
+    --build-arg JOBS=$(nproc) \
+    --output type=local,dest=./out .
+```
 
-The contribution workflow is described in [CONTRIBUTING.md](CONTRIBUTING.md)
-and useful hints for developers can be found in [doc/developer-notes.md](doc/developer-notes.md).
+`./out/` に次のファイルが出力されます。
 
-Testing
--------
+- `monacoind`
+- `monacoin-cli`
+- `monacoin-tx`
+- `monacoin-wallet`
 
-Testing and code review is the bottleneck for development; we get more pull
-requests than we can review and test on short notice. Please be patient and help out by testing
-other people's pull requests, and remember this is a security-critical project where any mistake might cost people
-lots of money.
+補足:
 
-### Automated Testing
+- 初回は依存ライブラリのビルドに時間がかかります（2 コアで数十分）。
+  2 回目以降はソースを直しても依存ライブラリの層は Docker のキャッシュが効きます。
+- 依存ライブラリのソースは、元の配布元から取れないとき
+  `https://bitcoincore.org/depends-sources` から取得します（boost 1.70 など）。
+- テストを実行する場合は、ビルド用のステージをイメージにしてからコンテナ内で実行します。
 
-Developers are strongly encouraged to write [unit tests](src/test/README.md) for new code, and to
-submit new unit tests for old code. Unit tests can be compiled and run
-(assuming they weren't disabled in configure) with: `make check`. Further details on running
-and extending unit tests can be found in [/src/test/README.md](/src/test/README.md).
+  ```sh
+  docker build -f contrib/lowmem-docker/Dockerfile --target build -t monacoin-lowmem-build .
+  docker run --rm monacoin-lowmem-build make check
+  docker run --rm monacoin-lowmem-build test/functional/test_runner.py
+  ```
 
-There are also [regression and integration tests](/test), written
-in Python, that are run automatically on the build server.
-These tests can be run (if the [test dependencies](/test) are installed) with: `test/functional/test_runner.py`
+- 上流にあるテスト用のイメージ（`contrib/docker/`）はそのまま残しています。
 
-The Travis CI system makes sure that every pull request is built for Windows, Linux, and macOS, and that unit/sanity tests are run automatically.
+ライセンス
+----------
 
-### Manual Quality Assurance (QA) Testing
+本家と同じく MIT ライセンスです。[COPYING](COPYING) を参照してください。
 
-Changes should be tested by somebody other than the developer who wrote the
-code. This is especially important for large or high-risk changes. It is useful
-to add a test plan to the pull request description if testing the changes is
-not straightforward.
-
-Translations
-------------
-
-We only accept translation fixes that are submitted through [Bitcoin Core's Transifex page](https://www.transifex.com/projects/p/bitcoin/).
-Translations are converted to Monacoin periodically.
-
-Translations are periodically pulled from Transifex and merged into the git repository. See the
-[translation process](doc/translation_process.md) for details on how this works.
-
-**Important**: We do not accept translation changes as GitHub pull requests because the next
-pull from Transifex would automatically overwrite them again.
-
-Translators should also subscribe to the [mailing list](https://groups.google.com/forum/#!forum/bitcoin-translators).
+元の README は [doc/README.upstream.md](doc/README.upstream.md) にあります。
