@@ -283,7 +283,7 @@ test_test_monacoin_LDADD += $(BDB_LIBS) $(MINIUPNPC_LIBS)
 test_test_monacoin_LDFLAGS = $(RELDFLAGS) $(AM_LDFLAGS) $(LIBTOOL_APP_LDFLAGS) -static
 
 if ENABLE_ZMQ
-test_test_monacoin_LDADD += $(ZMQ_LIBS)
+test_test_monacoin_LDADD += $(LIBBITCOIN_ZMQ) $(ZMQ_LIBS)
 endif
 
 if ENABLE_FUZZ
